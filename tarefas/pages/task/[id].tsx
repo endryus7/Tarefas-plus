@@ -5,9 +5,18 @@ import styles from "./styles.module.css";
 import { GetServerSideProps } from "next";
 
 import { db } from "@/src/services/firebaseConnection";
-import { doc, collection, query, where, getDoc, addDoc, getDocs } from "firebase/firestore";
+import {
+  doc,
+  collection,
+  query,
+  where,
+  getDoc,
+  addDoc,
+  getDocs,
+} from "firebase/firestore";
 
 import { Textarea } from "@/src/components/textarea/indext";
+import { FaTrash } from "react-icons/fa";
 
 interface TaskProps {
   item: {
@@ -17,45 +26,52 @@ interface TaskProps {
     user: string;
     taskId: string;
   };
-  allComments: CommentsProps[]
+  allComments: CommentsProps[];
 }
 
-interface CommentsProps{
-    id: string;
-    comment: string;
-    taskId: string;
-    user: string;
-    name: string;
+interface CommentsProps {
+  id: string;
+  comment: string;
+  taskId: string;
+  user: string;
+  name: string;
 }
 
 export default function Task({ item, allComments }: TaskProps) {
   const { data: session } = useSession();
 
   const [input, setInput] = useState("");
-  const [comments, setComments] = useState<CommentsProps[]>(allComments || [])
+  const [comments, setComments] = useState<CommentsProps[]>(allComments || []);
 
-  async function handleComment(event: FormEvent){
-    event.preventDefault()
+  async function handleComment(event: FormEvent) {
+    event.preventDefault();
 
-    if(input === "") return
+    if (input === "") return;
 
-    if(!session?.user?.email || !session?.user?.name) return
+    if (!session?.user?.email || !session?.user?.name) return;
 
-    try{
-        const docRef = await addDoc(collection(db, "comments"), {
-            comment: input,
-            created: new Date(),
-            user: session?.user?.email,
-            name: session?.user?.name,
-            taskId: item?.taskId
-        })
+    try {
+      const docRef = await addDoc(collection(db, "comments"), {
+        comment: input,
+        created: new Date(),
+        user: session?.user?.email,
+        name: session?.user?.name,
+        taskId: item?.taskId,
+      });
 
-        setInput("")
+      const data = {
+        id: docRef.id,
+        comment: input,
+        user: session?.user?.email,
+        name: session?.user?.name,
+        taskId: item?.taskId,
+      }
 
-    }catch(err){
-        console.log(err)
+      setComments((oldItems) => [...oldItems, data])
+      setInput("");
+    } catch (err) {
+      console.log(err);
     }
-
   }
 
   return (
@@ -89,16 +105,24 @@ export default function Task({ item, allComments }: TaskProps) {
       </section>
 
       <section className={styles.commentsContainer}>
-            <h2>Todos os comentários</h2>
-            {comments.length === 0  && (
-                <span>Nenhum comentário foi encontrado...</span>
-            )}
+        <h2>Todos os comentários</h2>
+        {comments.length === 0 && (
+          <span>Nenhum comentário foi encontrado...</span>
+        )}
 
-            {comments.map((item) => (
-                <article key={item.id} className={styles.comment}>
-                    <p>{item.comment}</p>
-                </article>
-            ))}
+        {comments.map((item) => (
+          <article key={item.id} className={styles.comment}>
+            <div className={styles.headComment}>
+              <label className={styles.commentsLabel}>{item.name}</label>
+              {item.user === session?.user?.email && (
+                <button className={styles.buttonTrash}>
+                  <FaTrash size={18} color="#EA3140" />
+                </button>
+              )}
+            </div>
+            <p>{item.comment}</p>
+          </article>
+        ))}
       </section>
     </div>
   );
@@ -109,21 +133,21 @@ export const getServerSideProps: GetServerSideProps = async ({ params }) => {
 
   const docRef = doc(db, "tarefas", id);
 
-  const q = query(collection(db, "comments"), where("taskId", "==", id))
-  const snapshotComments = await getDocs(q)
+  const q = query(collection(db, "comments"), where("taskId", "==", id));
+  const snapshotComments = await getDocs(q);
 
-  const allComments: CommentsProps[] = []
+  const allComments: CommentsProps[] = [];
   snapshotComments.forEach((doc) => {
     allComments.push({
-        id: doc.id,
-        comment: doc.data().comment,
-        user: doc.data().user,
-        name: doc.data().name,
-        taskId: doc.data().taskId,
-    })
-  })
+      id: doc.id,
+      comment: doc.data().comment,
+      user: doc.data().user,
+      name: doc.data().name,
+      taskId: doc.data().taskId,
+    });
+  });
 
-  console.log(allComments)
+  console.log(allComments);
 
   const snapshot = await getDoc(docRef);
 
